@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  name          String
+  passwordHash  String
+  role          Role          @default(CLIENT)
+  level         Int           @default(1)
+  isActive      Boolean       @default(true)
+  btgAccountId  String?
+  btgBalance    Decimal       @default(0) @db.Decimal(15, 2)
+  referralCode  String        @unique @default(cuid())
+  referredById  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  ledgerEntries LedgerEntry[]
+  listings      Listing[]
+  referralsSent Referral[]    @relation("ReferralReferrer")
+  robots        Robot[]
+  referredBy    User?         @relation("Referrals", fields: [referredById], references: [id])
+  referrals     User[]        @relation("Referrals")
+
+  @@map("users")
+}
+
+model Robot {
+  id                String    @id @default(cuid())
+  token             String    @unique
+  tier              RobotTier
+  ownerId           String
+  isActive          Boolean   @default(false)
+  maturity          Int       @default(0)
+  accumulatedResult Decimal   @default(0) @db.Decimal(15, 2)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  listings          Listing[]
+  owner             User      @relation(fields: [ownerId], references: [id])
+  trades            Trade[]
+
+  @@map("robots")
+}
+
+model Trade {
+  id        String   @id @default(cuid())
+  robotId   String
+  market    Market
+  entryTime DateTime
+  exitTime  DateTime
+  result    Decimal  @db.Decimal(15, 2)
+  event     String?
+  createdAt DateTime @default(now())
+  robot     Robot    @relation(fields: [robotId], references: [id])
+
+  @@map("trades")
+}
+
+model LedgerEntry {
+  id          String         @id @default(cuid())
+  userId      String
+  type        LedgerType
+  category    LedgerCategory
+  amount      Decimal        @db.Decimal(15, 2)
+  description String
+  referenceId String?
+  createdAt   DateTime       @default(now())
+  user        User           @relation(fields: [userId], references: [id])
+
+  @@map("ledger_entries")
+}
+
+model Referral {
+  id         String    @id @default(cuid())
+  referrerId String
+  referredId String    @unique
+  commission Decimal   @default(0) @db.Decimal(15, 2)
+  paidAt     DateTime?
+  createdAt  DateTime  @default(now())
+  referrer   User      @relation("ReferralReferrer", fields: [referrerId], references: [id])
+
+  @@map("referrals")
+}
+
+model Listing {
+  id        String        @id @default(cuid())
+  robotId   String
+  sellerId  String
+  price     Decimal       @db.Decimal(15, 2)
+  valuation Decimal       @default(0) @db.Decimal(5, 2)
+  status    ListingStatus @default(ACTIVE)
+  listedAt  DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  robot     Robot         @relation(fields: [robotId], references: [id])
+  seller    User          @relation(fields: [sellerId], references: [id])
+
+  @@map("listings")
+}
+
+model Config {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("configs")
+}
+
+enum Role {
+  CLIENT
+  ADMIN
+}
+
+enum RobotTier {
+  BASIC
+  PRO
+  ELITE
+  QUANT
+  NEXUS
+}
+
+enum Market {
+  WIN
+  WDO
+}
+
+enum LedgerType {
+  CREDIT
+  DEBIT
+}
+
+enum LedgerCategory {
+  ROBOT_PURCHASE
+  PERFORMANCE_FEE
+  REFERRAL_COMMISSION
+  SECONDARY_MARKET_SALE
+  SECONDARY_MARKET_PURCHASE
+  ADJUSTMENT
+}
+
+enum ListingStatus {
+  ACTIVE
+  SOLD
+  CANCELLED
+}
